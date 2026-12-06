@@ -122,15 +122,23 @@ $count = static function (array &$into, string $key): void {
     $into[$key] = ($into[$key] ?? 0) + 1;
 };
 $expected = [];
+$internal = [];
 foreach ($phpcsJson['files'] as $file => $data) {
     $relative = ltrim(str_starts_with($file, $reports) ? substr($file, strlen($reports)) : $file, './');
     foreach ($data['messages'] as $message) {
         if (str_starts_with($message['source'], 'Internal.')) {
+            $internal[$message['source'] . ': ' . $message['message']] = $relative;
             continue;
         }
 
         $count($expected, "{$relative}:{$message['line']}:{$message['source']}");
     }
+}
+
+// phpcs's own failures (a sniff throwing, say) show up as Internal messages; a few are expected
+// (Internal.NoCodeFound on fixtures without PHP code), many mean phpcs did not run the sniffs.
+foreach (array_slice($internal, 0, 5, true) as $message => $file) {
+    echo "phpcs internal message ({$file}): " . substr($message, 0, 300) . "\n";
 }
 
 $actual = [];

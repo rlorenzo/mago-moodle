@@ -122,8 +122,9 @@ the port against phpcs on every change:
 
 - The tokenizer produces phpcs's token stack exactly: every field of every token, on moodle-cs's
   code and tests, and on all 13,225 PHP files of Moodle core.
-- On moodle-cs's test fixtures, every report matches phpcs (1,673 messages), and `mago lint --fix`
-  leaves every valid fixture byte-for-byte as phpcbf does (200 files).
+- On moodle-cs's test fixtures, every report matches phpcs (1,586 messages), and `mago lint --fix`
+  leaves every valid fixture byte-for-byte as phpcbf does (180 files). The fixtures for moodle-cs's
+  own `MoodleUtil` tests, which fake several Moodle roots, are left out.
 - On Moodle core, all 71,786 messages of the 37 sniffs match phpcs by file, line and code.
 
 ## Limits

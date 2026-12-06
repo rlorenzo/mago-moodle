@@ -40,9 +40,13 @@ $phpcs = $binary('PHPCS', $root . '/vendor/bin/phpcs');
 $phpcbf = $binary('PHPCBF', $root . '/vendor/bin/phpcbf');
 $mago = $binary('MAGO', $root . '/vendor/bin/mago');
 
-// Fixtures that hang phpcs itself (a moodle-cs loop on a curly-brace namespace with no `;`;
-// patched here, see bin/sync-upstream.php), so there is nothing to compare against.
-const SKIP = '/curly_namespace/';
+// Left out of the comparison:
+//  - the curly_namespace fixtures hang phpcs itself (a moodle-cs loop on a curly-brace namespace
+//    with no `;`, patched here, see bin/sync-upstream.php), so there is nothing to compare;
+//  - Util/fixtures/moodleutil holds fake Moodle roots for MoodleUtil's own tests. moodle-cs caches
+//    the first Moodle root it finds in a static, so with those present the results depend on which
+//    file a process checks first, in phpcs and in Mago alike.
+const SKIP = '#curly_namespace|^Util/fixtures/moodleutil/#';
 
 $sniffs = implode(',', array_column(RuleMap::RULES, 'sniff'));
 $codes = implode(',', array_map(

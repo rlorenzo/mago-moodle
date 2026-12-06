@@ -1,0 +1,16 @@
+version = "1"
+php-version = "8.1"
+
+[source]
+paths = ["rules", "analyzer"]
+
+[linter]
+# Any report that is not consumed by a `@mago-expect` fails the corpus run.
+minimum-fail-level = "note"
+
+[analyzer]
+minimum-fail-level = "note"
+
+[extension-hosts.moodle]
+command = ["php", "../../resources/worker.php"]
+workers = 1

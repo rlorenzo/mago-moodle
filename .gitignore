@@ -1,0 +1,6 @@
+/vendor/
+/build/
+/.mago/
+/composer.lock.bak
+
+.DS_Store

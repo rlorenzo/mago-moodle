@@ -1,0 +1,71 @@
+{
+  "$schema": "https://getcomposer.org/schema.json",
+  "name": "rlorenzo/mago-moodle",
+  "description": "Mago extension for Moodle: the moodle-cs coding standard as Mago linter rules, plus analyzer plugins for Moodle code.",
+  "type": "library",
+  "license": "GPL-3.0-or-later",
+  "authors": [
+    {
+      "name": "Rex Lorenzo",
+      "email": "rexlorenzo@gmail.com"
+    }
+  ],
+  "keywords": [
+    "mago",
+    "moodle",
+    "moodle-cs",
+    "linter",
+    "static-analysis",
+    "coding-standards"
+  ],
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/rlorenzo"
+    }
+  ],
+  "require": {
+    "php": "^8.1",
+    "ext-json": "*",
+    "ext-simplexml": "*",
+    "ext-tokenizer": "*",
+    "carthage-software/mago": "^1.65.0"
+  },
+  "require-dev": {
+    "moodlehq/moodle-cs": "3.9.2",
+    "phpcsstandards/phpcsutils": "1.2.3",
+    "squizlabs/php_codesniffer": "4.0.4"
+  },
+  "suggest": {
+    "ext-iconv": "Counts columns in characters rather than bytes for non-ASCII files, as phpcs does.",
+    "ext-pcntl": "Lets a sniff that runs away on one file be stopped after 10 seconds instead of stalling the run."
+  },
+  "autoload": {
+    "psr-4": {
+      "Rlorenzo\\MagoMoodle\\": "src/"
+    },
+    "files": [
+      "src/Internal/Phpcs/constants.php"
+    ]
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    },
+    "optimize-autoloader": true,
+    "sort-packages": true,
+    "platform": {
+      "php": "8.1.0"
+    }
+  },
+  "scripts": {
+    "post-install-cmd": [
+      "@hooks"
+    ],
+    "post-update-cmd": [
+      "@hooks"
+    ],
+    "hooks": "git config core.hooksPath .githooks || true",
+    "check": "just check"
+  }
+}

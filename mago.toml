@@ -1,0 +1,10 @@
+# Mago's checks on this package's own code. Code imported from upstream (src/Moodle,
+# src/Internal/PHPCSUtils) and adapted from PHP_CodeSniffer (src/Internal/Phpcs) keeps its
+# upstream style; it is read for its symbols but not checked here (tests/parity compares it
+# with upstream instead).
+version = "1"
+php-version = "8.1"
+
+[source]
+paths = ["src", "resources"]
+includes = ["vendor", "src/Moodle", "src/Internal/PHPCSUtils", "src/Internal/Phpcs"]

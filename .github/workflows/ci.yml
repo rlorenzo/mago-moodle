@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.4', '8.5']
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: iconv, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Check
+        run: just check
+
+  latest-mago:
+    name: Latest mago
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: iconv, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      # Surfaces a Mago rule or SDK change (a new default rule fails the presets check) before
+      # consumers hit it.
+      - name: Upgrade to the latest mago
+        run: composer update carthage-software/mago --with-all-dependencies --no-interaction
+
+      - name: Check
+        run: just check
+
+  consumer-smoke:
+    name: Consumer smoke test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install this package as a consumer would
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          cd "$work"
+          composer init --no-interaction --name=mago-moodle/consumer-smoke -q
+          composer config repositories.local path "$GITHUB_WORKSPACE"
+          # A plain (non --dev) require: only the extension's declared runtime requires are installed.
+          composer require --no-interaction carthage-software/mago 'rlorenzo/mago-moodle:*@dev'
+
+          cat > mago.toml <<'EOF'
+          extends = "vendor/rlorenzo/mago-moodle/moodle.mago.toml"
+          php-version = "8.1"
+
+          [source]
+          paths = ["lib.php"]
+          EOF
+
+          cat > lib.php <<'EOF'
+          <?php
+          // Not the Moodle boilerplate.
+
+          function local_smoke_doThing($camelCase) {
+              // no capital letter
+              error_log('x');
+              $id = required_param('id', PARAM_INT);
+              return $camelCase . $id;
+          }
+          EOF
+
+          # mago exits non-zero when it reports issues; the greps below are the assertion.
+          out=$(vendor/bin/mago lint --reporting-format short 2>&1 || true)
+          echo "$out"
+          for rule in moodle/boilerplate-comment moodle/valid-function-name moodle/valid-variable-name moodle/inline-comment-warning moodle/forbidden-functions moodle/missing-docblock; do
+            grep -q "\[$rule\]" <<< "$out" || {
+              echo "error: $rule was not reported" >&2
+              exit 1
+            }
+          done
+
+          # The preset turns off Mago's default rules moodle-cs does not run.
+          if grep -q '\[no-global\]\|\[strict-types\]' <<< "$out"; then
+            echo "error: the preset left a Mago default rule on" >&2
+            exit 1
+          fi

@@ -1,0 +1,7 @@
+# moodle600: the moodle standard for Moodle 6.0 ($CFG->loginhttps is also deprecated).
+#
+#     extends = "vendor/rlorenzo/mago-moodle/moodle600.mago.toml"
+extends = "moodle.mago.toml"
+
+[extension-hosts.moodle]
+command = ["php", "-d", "opcache.enable_cli=1", "-d", "opcache.jit=tracing", "-d", "opcache.jit_buffer_size=64M", "vendor/rlorenzo/mago-moodle/resources/worker.php", "--standard=moodle600"]

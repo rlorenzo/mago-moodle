@@ -1,0 +1,8 @@
+# moodle-extra: the moodle standard, with moodle/test-case-provider also offering to make data
+# providers static, as moodle-cs's moodle-extra does.
+#
+#     extends = "vendor/rlorenzo/mago-moodle/moodle-extra.mago.toml"
+extends = "moodle.mago.toml"
+
+[extension-hosts.moodle]
+command = ["php", "-d", "opcache.enable_cli=1", "-d", "opcache.jit=tracing", "-d", "opcache.jit_buffer_size=64M", "vendor/rlorenzo/mago-moodle/resources/worker.php", "--standard=moodle-extra"]

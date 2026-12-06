@@ -169,7 +169,10 @@ just check
 
 `just check` validates composer.json, checks formatting, lint and analysis of this package's own
 code, checks that the imported code and generated files are current, runs the corpus under
-`tests/corpus`, and runs the parity checks against phpcs. See [AGENTS.md](AGENTS.md) for the layout.
+`tests/corpus`, runs the parity checks against phpcs, and builds and checks the package archive
+(`build/mago-moodle.zip`, what Composer users download). CI runs the same steps as separate lint,
+test and build jobs; the build job also installs the archive into a fresh project and lints with
+the preset, and keeps the archive as a workflow artifact. See [AGENTS.md](AGENTS.md) for the layout.
 
 ## License
 

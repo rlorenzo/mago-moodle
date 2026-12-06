@@ -3,13 +3,66 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  check:
-    name: PHP ${{ matrix.php }}
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: iconv, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Validate composer.json
+        run: just validate
+
+      - name: Check formatting
+        run: just format-check
+
+      # The imported upstream code, the rule map and the presets must match their generators.
+      - name: Check generated files
+        run: just generated
+
+      - name: Mago lint
+        run: just lint
+
+      - name: Mago analyze
+        run: just analyze
+
+      # No composer.lock is committed yet; this is the one `composer install` resolved, so it can
+      # be reviewed and committed.
+      - name: Upload the resolved composer.lock
+        if: hashFiles('composer.lock') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: composer-lock
+          path: composer.lock
+          retention-days: 14
+
+  test:
+    name: Test (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -34,11 +87,18 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
-      - name: Check
-        run: just check
+      - name: Corpus
+        run: just test-corpus
 
-  latest-mago:
-    name: Latest mago
+      - name: Corpus smoke run
+        run: just test-corpus-smoke
+
+      # Clones moodle-cs at the pinned tag for its fixtures, then compares against phpcs/phpcbf.
+      - name: Parity with phpcs
+        run: just test-parity
+
+  build:
+    name: Build
     runs-on: ubuntu-latest
 
     steps:
@@ -49,49 +109,34 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.4'
-          extensions: iconv, pcntl
           coverage: none
           tools: composer:v2
 
       - name: Set up Just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
 
-      - name: Install dependencies
-        run: composer install --no-interaction --prefer-dist
+      - name: Build the package archive
+        run: just build
 
-      # Surfaces a Mago rule or SDK change (a new default rule fails the presets check) before
-      # consumers hit it.
-      - name: Upgrade to the latest mago
-        run: composer update carthage-software/mago --with-all-dependencies --no-interaction
-
-      - name: Check
-        run: just check
-
-  consumer-smoke:
-    name: Consumer smoke test
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: '8.4'
-          coverage: none
-          tools: composer:v2
-
-      - name: Install this package as a consumer would
+      # Installs the built archive (not the checkout), so a runtime file left out by
+      # .gitattributes fails here. A plain require: only the declared runtime requires install.
+      - name: Install the archive as a consumer would
         run: |
           set -euo pipefail
+          pkg=$(mktemp -d)
+          unzip -q build/mago-moodle.zip -d "$pkg"
           work=$(mktemp -d)
+          echo "CONSUMER=$work" >> "$GITHUB_ENV"
           cd "$work"
           composer init --no-interaction --name=mago-moodle/consumer-smoke -q
-          composer config repositories.local path "$GITHUB_WORKSPACE"
-          # A plain (non --dev) require: only the extension's declared runtime requires are installed.
-          composer require --no-interaction carthage-software/mago 'rlorenzo/mago-moodle:*@dev'
+          composer config repositories.local \
+            "{\"type\": \"path\", \"url\": \"$pkg\", \"options\": {\"symlink\": false, \"versions\": {\"rlorenzo/mago-moodle\": \"0.1.0\"}}}"
+          composer require --no-interaction carthage-software/mago 'rlorenzo/mago-moodle:0.1.0'
 
+      - name: Lint with the preset
+        working-directory: ${{ env.CONSUMER }}
+        run: |
+          set -euo pipefail
           cat > mago.toml <<'EOF'
           extends = "vendor/rlorenzo/mago-moodle/moodle.mago.toml"
           php-version = "8.1"
@@ -127,3 +172,40 @@ jobs:
             echo "error: the preset left a Mago default rule on" >&2
             exit 1
           fi
+
+      - name: Upload the package archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mago-moodle-${{ github.sha }}
+          path: build/mago-moodle.zip
+          retention-days: 14
+
+  latest-mago:
+    name: Latest Mago
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: iconv, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Just
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      # Surfaces a Mago rule or SDK change (a new default rule fails the presets check) before
+      # consumers hit it.
+      - name: Upgrade to the latest Mago
+        run: composer update carthage-software/mago --with-all-dependencies --no-interaction
+
+      - name: Check
+        run: just check

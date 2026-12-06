@@ -65,4 +65,21 @@ test-parity: moodle-cs
     php tests/parity/tokenizer.php {{moodle_cs}}/Standards src
     php tests/parity/moodle-cs-fixtures.php {{moodle_cs}}
 
-check: validate format-check generated lint analyze test-corpus test-corpus-smoke test-parity
+# The static checks: composer.json, formatting, generated files, and Mago's own lint and analyzer
+# on this package's code.
+lint-all: validate format-check generated lint analyze
+
+# Everything that runs the extension: the corpus, the corpus smoke run, and parity with phpcs.
+test: test-corpus test-corpus-smoke test-parity
+
+# The package as Composer users get it: `git archive` of HEAD (which honours the export-ignore
+# entries of .gitattributes, as GitHub's dist zip does) to build/mago-moodle.zip, checked for
+# missing runtime files and shipped development files. Commit first: it archives HEAD.
+build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p build
+    git archive --format=zip --output=build/mago-moodle.zip HEAD
+    unzip -Z1 build/mago-moodle.zip | php tests/check-archive.php
+
+check: lint-all test build

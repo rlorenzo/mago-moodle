@@ -4,9 +4,11 @@ Mago worker extension (PHP 8.1+) running the moodle-cs coding standard as `mago 
 analyzer plugins for Moodle code. User docs: `README.md`, `docs/`.
 
 ## Commands
-- `composer install` then `just check` (= CI: validate, format-check, generated-file checks, lint,
-  analyze, corpus, corpus smoke, parity). The pre-commit hook runs it.
-- Single pieces: `just lint`, `just analyze`, `just format`, `just test-corpus`, `just test-parity`.
+- `composer install` then `just check` (= `just lint-all test build`, the CI jobs: validate,
+  format-check, generated-file checks, lint, analyze; corpus, corpus smoke, parity; the package
+  archive). The pre-commit hook runs it. `just build` archives HEAD, so commit first.
+- Single pieces: `just lint`, `just analyze`, `just format`, `just test-corpus`, `just test-parity`,
+  `just build`.
 - One rule: `vendor/bin/mago --workspace tests/corpus lint --only moodle/<rule> rules/<rule>`.
 
 ## Layout
